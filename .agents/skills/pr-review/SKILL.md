@@ -5,7 +5,7 @@ description: Review a GitHub pull request to a verdict (approve, approve with co
 
 # PR review
 
-A two-axis review (Standards and Spec) settled into a verdict and a draft comment. The run ends on one question, *post?*, with nothing else left to ask.
+A two-axis review (Standards and Spec) settled into a verdict, an attention level and a draft comment. The run ends on one question, *post?*, with nothing else left to ask.
 
 ## 0. Read the project's settings
 
@@ -51,7 +51,7 @@ git -C <scratchpad>/wt-<N> diff --numstat origin/<base>...HEAD -- . <test exclud
 ```
 
 - **Under 30 lines:** run both axes inline, Standards then Spec. Sub-agents would cost ~250k tokens to read a diff you already hold.
-- **30 lines or more:** with a `code-review` skill installed (in your skill list, or `.claude/skills/code-review/` in the worktree), invoke it from the worktree with fixed point `origin/<base>`. Without one, run the axes as two parallel sub-agents.
+- **30 lines or more:** run the axes as two parallel sub-agents. Not through a `code-review` skill: its briefs lack Standards (c), Spec (d) and the linked tickets.
 
 The inline path and the sub-agent path both take their briefs from [references/two-axis.md](references/two-axis.md).
 
@@ -59,11 +59,14 @@ Done when Standards and Spec have each reported under their own heading.
 
 ## 3. Settle the verdict
 
-Label every finding **blocking** or **comment**. A finding blocks when it is a defect shown on real data, or very likely to hit it; a check that fails because of this diff is one. These are comments:
+Label every finding **blocking**, **decision** or **comment**. A finding blocks when it is a defect shown on real data, or very likely to hit it; a check that fails because of this diff is one. A Spec (d) finding, behaviour the author calls intended against what the ticket says, is a **decision**: the author cannot settle it alone, and the draft asks who owns the ticket to confirm it or the PR to follow the ticket. These are comments:
 
-- unmeasured edge cases ("only if the head changes twice in one request")
+- edge cases whose trigger needs an unlikely sequence ("only if the head changes twice in one request")
 - changes an earlier reviewer asked for that the PR body documents
 - standards points and smells
+- a promise in a comment or docblock of the diff that no test pins (Standards (c)), unless it guards amounts or stored data
+
+A finding on amounts or stored data, or one that contradicts a claim in the PR body, is **measured** before it is labelled: a red test in `<scratchpad>/wt-<N>` (the scratch-worktree recipe in memory runs one test class there), or hand the PR to `deep-review` for its [verify] lens. How common the triggering data is gets checked in the code that writes it, not assumed. A finding that cannot be measured keeps "not measured" next to it in the chat report.
 
 Read the review history, the check states and the QA status (if set) before you call anything blocking. A PR that QA tested and that went through review rounds defaults to **approve with comments**.
 
@@ -93,17 +96,31 @@ An approval gets merged as it stands. So every comment passes the **merge-as-is*
 - **blocking**, when the PR itself has to change
 - **follow-up**, when the work lies outside the PR (a finding in untouched code, a release note, a ticket); the user does it after posting
 
-Verdict: **request changes** with at least one blocking finding, **approve with comments** with comments only, **approve** with nothing to say. When `author.login` is `<me>`, GitHub refuses both approval and change requests, so the verdict goes out as a comment.
+Verdict: **request changes** with at least one blocking finding, **comment** with an open decision and nothing blocking (approve once it is settled), **approve with comments** with comments only, **approve** with nothing to say. When `author.login` is `<me>`, GitHub refuses both approval and change requests, so the verdict goes out as a comment.
 
-Done when every finding carries a label and a thread match (or "new"), every comment passes merge-as-is, and the verdict follows from the labels.
+Done when every finding carries a label and a thread match (or "new"), every finding on amounts or stored data is measured or marked "not measured", every behaviour the PR body calls intended has been held against the ticket text, every comment passes merge-as-is, and the verdict follows from the labels.
 
-## 4. Draft the comment
+## 4. Rate the attention
+
+The verdict says whether the code is fine; the **attention** level says how much of the risk the review leaves with the user. The two are independent: a clean schema migration on a large table is approve with ●, a measured bug with a red test is request changes with ○.
+
+| Level | Meaning | Set by any of |
+|---|---|---|
+| ● **must look** | the user decides; the review cannot | a finding on amounts or stored data marked "not measured"; an open **decision**; the diff changes a schema migration, a rewrite of stored data, an auth or permission path, SQL assembled from strings, or a public API contract; the verdict departs from an open point of an earlier human reviewer |
+| ◐ **look** | named spots deserve a second pair of eyes | Spec reported "no spec available"; 400 production lines or more; checks not yet green |
+| ○ **skim** | the verdict carries it | none of the above |
+
+The highest matching row wins. Each trigger that set ● or ◐ gets one line: `path:line` (or the check name) and the question the user answers there. The level stays in the chat report; the draft never carries it.
+
+Done when the level follows from the table and every trigger behind it has its spot and question.
+
+## 5. Draft the comment
 
 **English**, at most ~800 characters, collegial full sentences: each must-settle point in one line with `path:line`, then one closing line on what checks out. The full two-axis report stays in chat. Inline comments need anchors inside a diff hunk; resolve them with `git diff origin/<base>...HEAD --unified=0 | grep '@@'`.
 
-Done when the user has the verdict, the blocking list, the follow-ups and the draft in front of them, and the message ends on *post?*.
+Done when the user has the attention level with its spots, the verdict, the blocking list, the follow-ups and the draft in front of them, and the message ends on *post?*.
 
-## 5. Post on yes
+## 6. Post on yes
 
 ```bash
 gh pr review <N> --repo <owner/repo> --approve|--comment|--request-changes --body-file <draft>
