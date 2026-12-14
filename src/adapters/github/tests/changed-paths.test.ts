@@ -77,6 +77,26 @@ describe("GitHub adapter changedPaths", () => {
     ).toEqual([".husky/pre-commit"]);
   });
 
+  it("lists what a merge commit changes against each of its parents", async () => {
+    const { checkout, gitHost } = await setUp();
+    await writeFile(path.join(checkout, "count.ts"), "export {};\n");
+    const head = await commit(checkout, "Add count");
+    await writeFile(path.join(checkout, ".husky", "pre-commit"), "exit 0\n");
+    await git(checkout, "add", "-A");
+    const tree = await git(checkout, "write-tree");
+    const merge = await git(
+      checkout,
+      ...["commit-tree", tree, "-p", head, "-p", `${head}~1`, "-m", "Merge"]
+    );
+
+    const paths = await gitHost.changedPaths({
+      workdir: checkout,
+      commits: [merge],
+    });
+
+    expect([...paths].sort()).toEqual([".husky/pre-commit", "count.ts"]);
+  });
+
   it("lists nothing for no commits", async () => {
     const { checkout, gitHost } = await setUp();
 
