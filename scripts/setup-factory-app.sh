@@ -290,25 +290,35 @@ say "Values stay hidden; we only check that the names exist."
 say "Missing names are recorded for the closing summary (finish clears this screen)."
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   step "Checking variable and secrets on $REPO…"
-  vars_out="$(gh variable list -R "$REPO" 2>/dev/null || true)"
-  secrets_out="$(gh secret list -R "$REPO" 2>/dev/null || true)"
-  if ! grep -qE '^FACTORY_APP_CLIENT_ID\b' <<<"$vars_out"; then
+  vars_rc=0
+  secrets_rc=0
+  vars_out="$(gh variable list -R "$REPO" 2>/dev/null)" || vars_rc=$?
+  secrets_out="$(gh secret list -R "$REPO" 2>/dev/null)" || secrets_rc=$?
+  if (( vars_rc != 0 )); then
+    warn "gh variable list failed (exit $vars_rc); not treating names as missing"
+    SKIPPED+=("verify variables via gh (list failed; check admin access on $REPO)")
+  elif ! grep -qE '^FACTORY_APP_CLIENT_ID\b' <<<"$vars_out"; then
     warn "FACTORY_APP_CLIENT_ID not listed"
     SKIPPED+=("GitHub variable FACTORY_APP_CLIENT_ID (gh variable set FACTORY_APP_CLIENT_ID -R $REPO)")
   else
     note "✓ variable FACTORY_APP_CLIENT_ID"
   fi
-  if ! grep -qE '^FACTORY_APP_PRIVATE_KEY\b' <<<"$secrets_out"; then
-    warn "FACTORY_APP_PRIVATE_KEY not listed"
-    SKIPPED+=("GitHub secret FACTORY_APP_PRIVATE_KEY (gh secret set FACTORY_APP_PRIVATE_KEY -R $REPO)")
+  if (( secrets_rc != 0 )); then
+    warn "gh secret list failed (exit $secrets_rc); not treating names as missing"
+    SKIPPED+=("verify secrets via gh (list failed; check admin access on $REPO)")
   else
-    note "✓ secret FACTORY_APP_PRIVATE_KEY"
-  fi
-  if ! grep -qE '^CLAUDE_CODE_OAUTH_TOKEN\b' <<<"$secrets_out"; then
-    warn "CLAUDE_CODE_OAUTH_TOKEN not listed"
-    SKIPPED+=("GitHub secret CLAUDE_CODE_OAUTH_TOKEN (gh secret set CLAUDE_CODE_OAUTH_TOKEN -R $REPO)")
-  else
-    note "✓ secret CLAUDE_CODE_OAUTH_TOKEN"
+    if ! grep -qE '^FACTORY_APP_PRIVATE_KEY\b' <<<"$secrets_out"; then
+      warn "FACTORY_APP_PRIVATE_KEY not listed"
+      SKIPPED+=("GitHub secret FACTORY_APP_PRIVATE_KEY (gh secret set FACTORY_APP_PRIVATE_KEY -R $REPO)")
+    else
+      note "✓ secret FACTORY_APP_PRIVATE_KEY"
+    fi
+    if ! grep -qE '^CLAUDE_CODE_OAUTH_TOKEN\b' <<<"$secrets_out"; then
+      warn "CLAUDE_CODE_OAUTH_TOKEN not listed"
+      SKIPPED+=("GitHub secret CLAUDE_CODE_OAUTH_TOKEN (gh secret set CLAUDE_CODE_OAUTH_TOKEN -R $REPO)")
+    else
+      note "✓ secret CLAUDE_CODE_OAUTH_TOKEN"
+    fi
   fi
 else
   SKIPPED+=("verify via gh (not authenticated as a repo admin)")
