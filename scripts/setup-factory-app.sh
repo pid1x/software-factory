@@ -287,14 +287,29 @@ note "ANTHROPIC_API_KEY is unused unless you change model.access to api-key."
 # ── 6. Verify names on the repo ────────────────────────────────────────────
 stage "Verify variable and secrets on $REPO"
 say "Values stay hidden; we only check that the names exist."
+say "Missing names are recorded for the closing summary (finish clears this screen)."
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-  step "Listing variables and secrets for $REPO…"
-  note "variables:"
-  gh variable list -R "$REPO" 2>/dev/null | grep -E 'FACTORY_APP_CLIENT_ID|^NAME' || \
-    warn "FACTORY_APP_CLIENT_ID not listed (set it: gh variable set FACTORY_APP_CLIENT_ID -R $REPO)"
-  note "secrets:"
-  gh secret list -R "$REPO" 2>/dev/null | grep -E 'FACTORY_APP_PRIVATE_KEY|CLAUDE_CODE_OAUTH_TOKEN|^NAME' || \
-    warn "expected secrets missing (gh secret set … -R $REPO)"
+  step "Checking variable and secrets on $REPO…"
+  vars_out="$(gh variable list -R "$REPO" 2>/dev/null || true)"
+  secrets_out="$(gh secret list -R "$REPO" 2>/dev/null || true)"
+  if ! grep -qE '^FACTORY_APP_CLIENT_ID\b' <<<"$vars_out"; then
+    warn "FACTORY_APP_CLIENT_ID not listed"
+    SKIPPED+=("GitHub variable FACTORY_APP_CLIENT_ID (gh variable set FACTORY_APP_CLIENT_ID -R $REPO)")
+  else
+    note "✓ variable FACTORY_APP_CLIENT_ID"
+  fi
+  if ! grep -qE '^FACTORY_APP_PRIVATE_KEY\b' <<<"$secrets_out"; then
+    warn "FACTORY_APP_PRIVATE_KEY not listed"
+    SKIPPED+=("GitHub secret FACTORY_APP_PRIVATE_KEY (gh secret set FACTORY_APP_PRIVATE_KEY -R $REPO)")
+  else
+    note "✓ secret FACTORY_APP_PRIVATE_KEY"
+  fi
+  if ! grep -qE '^CLAUDE_CODE_OAUTH_TOKEN\b' <<<"$secrets_out"; then
+    warn "CLAUDE_CODE_OAUTH_TOKEN not listed"
+    SKIPPED+=("GitHub secret CLAUDE_CODE_OAUTH_TOKEN (gh secret set CLAUDE_CODE_OAUTH_TOKEN -R $REPO)")
+  else
+    note "✓ secret CLAUDE_CODE_OAUTH_TOKEN"
+  fi
 else
   SKIPPED+=("verify via gh (not authenticated as a repo admin)")
   warn "gh cannot list secrets/vars with this login; check the repo Settings → Secrets and variables → Actions."
@@ -303,6 +318,7 @@ fi
 say "Done when: App ${APP_NAME} exists, installed on $REPO, Workflows = No access,"
 say "  var FACTORY_APP_CLIENT_ID, secrets FACTORY_APP_PRIVATE_KEY + CLAUDE_CODE_OAUTH_TOKEN."
 note "Do not start #13/#23 contract re-recordings from this setup alone."
+pause "Press Enter for the closing summary."
 
 finish
 }
