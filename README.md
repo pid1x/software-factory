@@ -84,11 +84,11 @@ names the check command, your standards and `software-factory.json` in it.
 Runs act as a GitHub App (`software-factory[bot]`), not a personal token. The
 App must have **no** `workflows` permission. This repository's workflows read:
 
-| Kind     | Name                       | Source                                      |
-| -------- | -------------------------- | ------------------------------------------- |
-| Variable | `FACTORY_APP_CLIENT_ID`    | App Client ID                               |
-| Secret   | `FACTORY_APP_PRIVATE_KEY`  | App private key (`.pem`)                    |
-| Secret   | `CLAUDE_CODE_OAUTH_TOKEN`  | `claude setup-token` (subscription OAuth)   |
+| Kind     | Name                      | Source                                    |
+| -------- | ------------------------- | ----------------------------------------- |
+| Variable | `FACTORY_APP_CLIENT_ID`   | App Client ID                             |
+| Secret   | `FACTORY_APP_PRIVATE_KEY` | App private key (`.pem`)                  |
+| Secret   | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token` (subscription OAuth) |
 
 `software-factory.json` uses `model.access: oauth-token`, so set
 `CLAUDE_CODE_OAUTH_TOKEN` (not `ANTHROPIC_API_KEY`) unless you change that.
